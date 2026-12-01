@@ -9,7 +9,8 @@ import { createAacEmitter, relayTransport, claimPairing, revokePairing } from "a
 
 // In settings: the user types (or scans) the 6-digit code the game shows.
 const RELAY = "https://relay.example.org";
-const { senderToken, vocabulary } = await claimPairing({ relay: RELAY, code: enteredCode });
+const pairing = await claimPairing({ relay: RELAY, code: enteredCode });
+const { senderToken, vocabulary } = pairing;
 secureStore.set("aacBridgeToken", senderToken); // a secret: never in a URL or log
 
 const share = createAacEmitter({
@@ -20,7 +21,9 @@ const share = createAacEmitter({
 
 settings.onShareChange((on) => (on ? share.enable() : share.disable()));
 // "Share only the game's words", on by default when the game sent a list:
-settings.onLimitChange((on) => share.limitTo(on && vocabulary ? vocabulary : null));
+settings.onLimitChange((on) => share.limitTo(on && vocabulary ? pairing : null));
+// Pass the whole pairing: it carries the game's words AND the stable symbol
+// keys it knows, so a symbol in any language with a known key is shared.
 i18n.onChange((lang) => share.setLang(lang));
 
 // Where a tile is selected:

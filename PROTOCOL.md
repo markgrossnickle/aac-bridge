@@ -101,8 +101,11 @@ must show "AAC connected" only for the second.
 An AAC app may offer "share only the game's words". The game sends its word
 list when it creates a pairing (`POST /pairings` with
 `{ "vocabulary": ["go", "pop", ...] }`, up to 300 words of up to 64
-characters), and the AAC app receives it with the claim. While limited, the
-sender:
+characters), plus any stable symbol keys it knows (`"keys":
+["cboard.symbol.go", ...]`, up to 300 keys of up to 128 characters). The
+AAC app receives both with the claim. A symbol counts as one of the game's
+words when its text or vocalization matches a word, or its key is in `keys`.
+While limited, the sender:
 
 - sends a `symbol.select` only if the symbol matches a word (by `text`,
   `vocalization` or the last segment of `key`, ignoring case and punctuation);
@@ -159,8 +162,8 @@ person on the AAC side and confirmed on the game side.
    `discoverable` (offer tap-to-allow, below), `remember` (see Remembered
    pairings). The game shows the code, ideally with a QR code of a pairing
    link, and keeps its dialog open.
-2. The AAC app gets a secret `senderToken` (plus the game's `vocabulary`
-   and `name`) in one of two ways:
+2. The AAC app gets a secret `senderToken` (plus the game's `vocabulary`,
+   `keys` and `name`) in one of two ways:
    - **Code.** The user types the code, or scans the QR, and the AAC app
      calls `POST /pairings/claim` with `{ "code" }`. A code can be claimed
      once; claims are rate limited.

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.1
+
+- **Symbol keys travel with a pairing.** A game's explicit `keys` (for
+  example `cboard.symbol.lets_go`) are sent as `keys` next to `vocabulary`
+  and returned with the claim. Pass the whole pairing to `limitTo()` so a
+  limited AAC app shares a symbol the game knows by key, whatever language
+  its text is in. Before, only words and synonyms were sent, so a translated
+  symbol the game would accept could be held back. New: `vocabularyKeys()`.
+  Reported by Martín Bedouret (Cboard).
+
 ## 0.4.0
 
 - **Tap to allow** (local relays): `createPairing({ discoverable: true, name })`

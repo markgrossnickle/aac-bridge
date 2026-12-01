@@ -107,15 +107,15 @@ const RELAY = "http://192.168.1.20:8787"; // a relay in the room, or an https://
 // and the game's screen asks "Allow?".
 const games = await listGames({ relay: RELAY });
 const tapped = await showGameButtons(games);
-const { senderToken, vocabulary } = await requestPairing({ relay: RELAY, game: tapped.id, app: "myaac", device: "Kitchen tablet" });
+const pairing = await requestPairing({ relay: RELAY, game: tapped.id, app: "myaac", device: "Kitchen tablet" });
 // Or by the game's QR code or its 6-digit code:
 //   await claimPairing({ relay: RELAY, code: parsePairingLink(scanned)?.code ?? typedCode })
 const share = createAacEmitter({
   app: { app: "myaac", version: "2.3.0", lang: "en-US" },
-  transports: [relayTransport({ relay: RELAY, token: senderToken })],
+  transports: [relayTransport({ relay: RELAY, token: pairing.senderToken })],
 });
 shareSwitch.onchange = (on) => (on ? share.enable() : share.disable());
-onlyGameWordsSwitch.onchange = (on) => share.limitTo(on ? vocabulary : null); // default on
+onlyGameWordsSwitch.onchange = (on) => share.limitTo(on ? pairing : null); // the game's words and symbol keys; default on
 
 share.symbol({ text: "yes", key: "myaac.yes", id: tile.id, image: "https://..." }, { boardId: "home" });
 share.phrase("I want more juice", composedSymbols);
