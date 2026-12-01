@@ -95,7 +95,9 @@ export declare function relayTransport(opts: { url?: string; relay?: string; tok
 export declare function memoryLink(): { sender: Transport; listener: Transport };
 
 export interface Pairing { code: string; listenerToken: string; codeExpiresAt: number; expiresAt: number; discoverable: boolean; remembered: boolean }
-export interface SenderPairing { senderToken: string; expiresAt: number; remembered: boolean; vocabulary?: string[]; name?: string }
+export interface SenderPairing { senderToken: string; expiresAt: number; remembered: boolean; vocabulary?: string[]; keys?: string[]; name?: string }
+/** What limitTo() takes besides a word list: a pairing's words plus the stable symbol keys the game knows. */
+export interface SharingLimit { vocabulary?: string[]; words?: string[]; keys?: string[] }
 /**
  * Game side. `vocabulary`: the game's words, so the AAC app can share only those.
  * `name`: shown to AAC apps. `discoverable`: list it for tap-to-allow pairing (local relays).
@@ -129,6 +131,8 @@ export declare function pairingLink(opts: { relay: string; code: string; page?: 
 export declare function parsePairingLink(text: string): { relay: string | null; code: string } | null;
 /** Flatten vocabulary entries to the plain word list sent with a pairing. */
 export declare function vocabularyWords(entries?: VocabularyEntry[] | Vocabulary): string[] | undefined;
+/** The stable symbol keys in vocabulary entries, sent with a pairing next to the words. */
+export declare function vocabularyKeys(entries?: VocabularyEntry[] | Vocabulary): string[] | undefined;
 export declare function revokePairing(opts: { relay: string; token: string; fetchImpl?: typeof fetch }): Promise<void>;
 export declare function relaySocketUrl(relay: string): string;
 
@@ -188,7 +192,7 @@ export interface AacEmitter {
   readonly enabled: boolean;
   setLang(lang: string): void;
   /** Share only selections matching these words; null shares everything. */
-  limitTo(entries: VocabularyEntry[] | Vocabulary | null): void;
+  limitTo(entries: VocabularyEntry[] | Vocabulary | SharingLimit | null): void;
   readonly limited: boolean;
   symbol(symbol: AacSymbol, opts?: { boardId?: string }): boolean;
   board(boardId: string, opts?: { fromBoardId?: string; symbol?: AacSymbol }): boolean;
@@ -203,7 +207,7 @@ export declare function createAacEmitter(opts: {
   /** Repeat session.hello while sharing (default 10000 ms; 0 disables). */
   helloEveryMs?: number;
   /** Start limited to these words (see limitTo). */
-  limitTo?: VocabularyEntry[] | Vocabulary | null;
+  limitTo?: VocabularyEntry[] | Vocabulary | SharingLimit | null;
 }): AacEmitter;
 
 export declare function mountDevPanel(opts: { listener: AacListener; words?: string[]; parent?: HTMLElement; position?: "top" | "bottom"; label?: string }): () => void;

@@ -89,6 +89,7 @@
     const $ = (id) => document.getElementById(id);
     let share = null;
     let gameWords = null;
+    let gameKeys = [];
     let gameName = "";
     let waitAbort = null;
     let listTimer = null;
@@ -147,13 +148,14 @@
     $("cancelWait").addEventListener("click", () => waitAbort?.abort());
 
     function paired(s) {
-      write({ relay, senderToken: s.senderToken, vocabulary: s.vocabulary ?? null, name: s.name ?? "" });
-      ready(relayTransport({ relay, token: s.senderToken }), s.vocabulary, s.name);
+      write({ relay, senderToken: s.senderToken, vocabulary: s.vocabulary ?? null, keys: s.keys ?? null, name: s.name ?? "" });
+      ready(relayTransport({ relay, token: s.senderToken }), s.vocabulary, s.name, s.keys);
     }
 
-    function ready(transport, words, name = "") {
+    function ready(transport, words, name = "", keys = null) {
       share?.disable();
       gameWords = words && words.length ? words.map((w) => w.toLowerCase()) : null;
+      gameKeys = Array.isArray(keys) ? keys : [];
       gameName = name || "";
       share = createAacEmitter({ app: APP, transport });
       $("share").disabled = false;
@@ -165,7 +167,7 @@
       setStatus(withGame("connected, not sharing"));
     }
     function applyLimit() {
-      share?.limitTo(gameWords && $("limit").checked ? gameWords : null);
+      share?.limitTo(gameWords && $("limit").checked ? { vocabulary: gameWords, keys: gameKeys } : null);
       for (const b of document.querySelectorAll(".tile")) {
         b.classList.toggle("dim", Boolean(share?.limited && !gameWords.includes(b.dataset.word)));
       }
@@ -177,7 +179,7 @@
     } else {
       $("hint").textContent = `Relay: ${relay}.`;
       const saved = read();
-      if (saved && saved.relay === relay) ready(relayTransport({ relay, token: saved.senderToken }), saved.vocabulary, saved.name);
+      if (saved && saved.relay === relay) ready(relayTransport({ relay, token: saved.senderToken }), saved.vocabulary, saved.name, saved.keys);
       else showConnect(true);
       // Opened from a game's QR code: fill in the code, but connect only when
       // the user taps Connect, and only for this page's own relay. A link must

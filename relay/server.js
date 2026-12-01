@@ -6,6 +6,7 @@
 //
 //   POST   /pairings          the game asks for a pairing. Body (all optional):
 //                               vocabulary: ["go", "pop", ...]  the game's words
+//                               keys: ["cboard.symbol.go", ...]  stable symbol keys it knows
 //                               name: "AAC Game Playground"      shown to AAC apps
 //                               discoverable: true               list it on GET /games
 //                               remember: true                   keep it until revoked
@@ -15,7 +16,7 @@
 //
 //   1. Code: POST /pairings/claim  the AAC app sends { code } typed, or read
 //                             from the game's QR code. Returns a secret
-//                             `senderToken` and the game's `vocabulary`.
+//                             `senderToken` and the game's `vocabulary` and `keys`.
 //
 //   2. Tap to allow (local networks): the AAC app lists GET /games, the user
 //      taps one, and the AAC app sends POST /pairings/request { game, app,
@@ -70,6 +71,8 @@ const shortId = () => randomBytes(9).toString("base64url");
 const PACKAGE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const VOCAB_MAX = 300;
 const VOCAB_WORD_MAX = 64;
+const KEYS_MAX = 300;
+const KEY_MAX = 128;
 const NAME_MAX = 64;
 
 const TYPES = {
@@ -143,7 +146,7 @@ export function createRelay({
   const staticRoot = serveDir ? resolve(serveDir) : null;
   /**
    * pairing: { id, publicId, code, codeExpiresAt, expiresAt, lastActive, listenerHash,
-   *   senderHash, sender, listeners:Set, hello, vocabulary, name, discoverable, remember,
+   *   senderHash, sender, listeners:Set, hello, vocabulary, keys, name, discoverable, remember,
    *   requests: Map<id, { id, pollHash, app, device, status, senderToken, createdAt }> }
    */
   const pairings = new Map();
@@ -167,6 +170,7 @@ export function createRelay({
         listenerHash: p.listenerHash,
         senderHash: p.senderHash,
         vocabulary: p.vocabulary,
+        keys: p.keys,
         name: p.name,
         expiresAt: p.expiresAt,
         lastActive: p.lastActive,
@@ -203,6 +207,7 @@ export function createRelay({
           listeners: new Set(),
           hello: null,
           vocabulary: Array.isArray(s.vocabulary) ? s.vocabulary : null,
+          keys: Array.isArray(s.keys) ? s.keys : null,
           name: typeof s.name === "string" ? s.name : "",
           discoverable: false,
           remember: true,
@@ -432,6 +437,14 @@ export function createRelay({
         }
         vocabulary = [...new Set(v.map((w) => w.trim()))];
       }
+      let keys = null;
+      if (body.keys !== undefined) {
+        const k = body.keys;
+        if (!Array.isArray(k) || k.length > KEYS_MAX || k.some((w) => typeof w !== "string" || !w.trim() || w.length > KEY_MAX)) {
+          return send(res, 400, { error: `keys: up to ${KEYS_MAX} keys of up to ${KEY_MAX} characters` }, origin);
+        }
+        keys = [...new Set(k.map((w) => w.trim()))];
+      }
       const code = newCode();
       if (!code) return send(res, 503, { error: "try again" }, origin);
       const listenerToken = newToken();
@@ -449,6 +462,7 @@ export function createRelay({
         sender: null,
         hello: null, // the sender's latest session.hello (JSON text), while it is connected
         vocabulary,
+        keys,
         name: cleanText(body.name, NAME_MAX),
         discoverable: Boolean(body.discoverable) && discovery,
         remember,
@@ -552,6 +566,7 @@ export function createRelay({
   function claimBody(p, senderToken) {
     const out = { senderToken, expiresAt: p.expiresAt, remembered: p.remember };
     if (p.vocabulary) out.vocabulary = p.vocabulary;
+    if (p.keys && p.keys.length) out.keys = p.keys;
     if (p.name) out.name = p.name;
     return out;
   }

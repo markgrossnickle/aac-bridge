@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { EVENT, createEvent, createAacEmitter, createAacListener, memoryLink, vocabularyWords } from "../src/index.js";
+import { EVENT, createEvent, createAacEmitter, createAacListener, memoryLink, vocabularyWords, vocabularyKeys } from "../src/index.js";
 
 const app = { app: "test-aac", version: "1.0.0", lang: "en" };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -101,4 +101,27 @@ test("limitTo shares only the game's words, and can be changed while sharing", (
 test("vocabularyWords flattens entries for a pairing", () => {
   assert.deepEqual(vocabularyWords(["go", { word: "pop", synonyms: ["burst", "go"] }, "", { word: "x".repeat(65) }]), ["go", "pop", "burst"]);
   assert.equal(vocabularyWords(undefined), undefined);
+});
+
+test("a pairing's keys let a limited app share a symbol by key, in any language", () => {
+  const entries = ["pop", { word: "go", synonyms: ["start"], keys: ["cboard.symbol.lets_go", " "] }];
+  assert.deepEqual(vocabularyWords(entries), ["pop", "go", "start"]);
+  assert.deepEqual(vocabularyKeys(entries), ["cboard.symbol.lets_go"]);
+  const link = memoryLink();
+  const listener = createAacListener({ transport: link.listener });
+  const got = [];
+  listener.on("symbol", (d) => got.push(d.symbol.text));
+  const out = createAacEmitter({ app, transport: link.sender, helloEveryMs: 0 });
+  out.enable();
+  out.limitTo({ vocabulary: vocabularyWords(entries), keys: vocabularyKeys(entries) });
+  assert.equal(out.limited, true);
+  // Spanish text, explicit key the game knows: shared. Its last segment ("lets go") is not a game word.
+  assert.equal(out.symbol({ text: "vamos", key: "cboard.symbol.lets_go" }), true);
+  assert.equal(out.symbol({ text: "comer", key: "cboard.symbol.eat" }), false);
+  assert.equal(out.symbol({ text: "start" }), true);
+  // Without the keys, the same symbol is held back.
+  out.limitTo(vocabularyWords(entries));
+  assert.equal(out.symbol({ text: "vamos", key: "cboard.symbol.lets_go" }), false);
+  assert.deepEqual(got, ["vamos", "start"]);
+  out.disable();
 });

@@ -92,6 +92,22 @@ test("pair, claim and stream end to end through the library", async () => {
   }
 });
 
+test("the game's symbol keys travel with the pairing, and bad keys are refused", async () => {
+  const { relay, http } = await start();
+  try {
+    const p = await createPairing({ relay: http, vocabulary: [{ word: "go", keys: ["cboard.symbol.lets_go"] }, "pop"] });
+    const claim = await claimPairing({ relay: http, code: p.code });
+    assert.deepEqual(claim.vocabulary, ["go", "pop"]);
+    assert.deepEqual(claim.keys, ["cboard.symbol.lets_go"]);
+    const plain = await createPairing({ relay: http, vocabulary: ["go"] });
+    assert.equal((await claimPairing({ relay: http, code: plain.code })).keys, undefined);
+    const bad = await fetch(`${http}/pairings`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keys: ["x".repeat(200)] }) });
+    assert.equal(bad.status, 400);
+  } finally {
+    await relay.close();
+  }
+});
+
 test("a code can be claimed once, so nobody else can become the sender", async () => {
   const { relay, http } = await start();
   try {

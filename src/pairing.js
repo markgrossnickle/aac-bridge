@@ -56,6 +56,24 @@ export const PAIRING_WORDS_MAX = 300;
 export const PAIRING_WORD_MAX = 64;
 
 /**
+ * The stable symbol keys in vocabulary entries ({ word, keys: ["cboard.symbol.yes"] }),
+ * sent with a pairing next to the words. A limited AAC app then also shares a
+ * symbol whose key the game knows, whatever language its text is in.
+ */
+export function vocabularyKeys(entries) {
+  if (!entries) return undefined;
+  const list = Array.isArray(entries) ? entries : entries.entries ?? [];
+  const out = new Set();
+  for (const e of list ?? []) {
+    if (!e || typeof e !== "object" || !Array.isArray(e.keys)) continue;
+    for (const k of e.keys) if (typeof k === "string" && k.trim() && k.length <= PAIRING_KEY_MAX) out.add(k.trim());
+  }
+  return [...out].slice(0, PAIRING_KEYS_MAX);
+}
+export const PAIRING_KEYS_MAX = 300;
+export const PAIRING_KEY_MAX = 128;
+
+/**
  * Game side: ask the relay for a pairing.
  * Returns { code, listenerToken, codeExpiresAt, expiresAt, discoverable, remembered }.
  * @param {object} opts
@@ -67,8 +85,10 @@ export const PAIRING_WORD_MAX = 64;
  */
 export function createPairing({ relay, vocabulary, name, discoverable, remember, fetchImpl } = {}) {
   const words = vocabularyWords(vocabulary);
+  const keys = vocabularyKeys(vocabulary);
   const body = {};
   if (words && words.length) body.vocabulary = words;
+  if (keys && keys.length) body.keys = keys;
   if (name) body.name = String(name);
   if (discoverable) body.discoverable = true;
   if (remember) body.remember = true;
@@ -81,9 +101,9 @@ export function createPairing({ relay, vocabulary, name, discoverable, remember,
 
 /**
  * AAC app side: claim the code the user entered or scanned.
- * Returns { senderToken, expiresAt, remembered, vocabulary?, name? }. Pass
- * `vocabulary` to the emitter's `limitTo()` if the user chose to share only
- * the game's words.
+ * Returns { senderToken, expiresAt, remembered, vocabulary?, keys?, name? }.
+ * If the user chose to share only the game's words, pass the whole result to
+ * the emitter's `limitTo()`: it reads both `vocabulary` and `keys`.
  */
 export function claimPairing({ relay, code, fetchImpl } = {}) {
   const clean = String(code ?? "").replace(/\D/g, "");

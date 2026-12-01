@@ -40,8 +40,18 @@ export function createAacEmitter({ app, transports, transport, capabilities = DE
   let limit = null;
   const source = { ...app };
 
+  // A limit is a word list, a createVocabulary() result, or what a pairing
+  // returns ({ vocabulary, keys }): the game's words plus the stable symbol
+  // keys it knows, so a symbol in any language with a known key is shared.
   const setLimit = (entries) => {
-    limit = entries ? (typeof entries.match === "function" ? entries : createVocabulary(entries)) : null;
+    if (!entries) limit = null;
+    else if (typeof entries.match === "function") limit = entries;
+    else if (Array.isArray(entries)) limit = createVocabulary(entries);
+    else {
+      const words = createVocabulary(Array.isArray(entries.vocabulary) ? entries.vocabulary : Array.isArray(entries.words) ? entries.words : []);
+      const keys = new Set(Array.isArray(entries.keys) ? entries.keys.filter((k) => typeof k === "string") : []);
+      limit = { match: (s) => (s && typeof s === "object" && typeof s.key === "string" && keys.has(s.key) ? s.key : words.match(s)) };
+    }
   };
   setLimit(limitTo);
 
@@ -107,7 +117,9 @@ export function createAacEmitter({ app, transports, transport, capabilities = DE
     },
     /**
      * Share only selections that match these words (strings or { word,
-     * synonyms }, or a createVocabulary() result); null shares everything.
+     * synonyms }, or a createVocabulary() result), or a pairing result
+     * ({ vocabulary, keys }) to also share symbols by stable key; null shares
+     * everything.
      * While limited: unmatched symbols are not sent, board changes are not
      * sent, and a phrase is sent as only its matching symbols.
      *
